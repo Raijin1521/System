@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus | Secure Access Terminal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@300;400;600;800&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #050505;
+            color: #e2e8f0;
+            overflow: hidden;
+        }
+
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569; 
+        }
+
+        /* Animations */
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 15px rgba(6, 182, 212, 0.2); }
+            50% { box-shadow: 0 0 25px rgba(6, 182, 212, 0.5); }
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .animate-slide-in {
+            animation: slideIn 0.6s ease-out forwards;
+        }
+
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .neon-text {
+            text-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+        }
+
+        .neon-border:focus-within {
+            box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.5);
+            border-color: #06b6d4;
+        }
+
+        /* Background Canvas */
+        #bg-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+        }
+
+        /* Glitch Effect for Title */
+        .glitch-wrapper {
+            position: relative;
+        }
+        
+        .input-group {
+            transition: all 0.3s ease;
+        }
+        
+        .loader {
+            border: 3px solid rgba(255,255,255,0.1);
+            border-radius: 50%;
+            border-top: 3px solid #06b6d4;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+            display: none;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Dashboard Widgets */
+        .widget {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .widget:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 40px -10px rgba(6, 182, 212, 0.2);
+        }
+    </style>
+</head>
+<body class="antialiased h-screen w-screen flex items-center justify-center relative selection:bg-cyan-500 selection:text-white">
+
+    <!-- Dynamic Background -->
+    <canvas id="bg-canvas"></canvas>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-3 pointer-events-none"></div>
+
+    <!-- AUTHENTICATION VIEW -->
+    <div id="auth-view" class="w-full max-w-md p-6 relative z-10">
+        <div class="glass-panel rounded-2xl p-8 md:p-10 shadow-2xl animate-slide-in">
+            
+            <!-- Header -->
+            <div class="text-center mb-10">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-cyan-500/10 mb-4 ring-1 ring-cyan-500/50 shadow-[0_0_15px_rgba(6,182,212,0.3)]">
+                    <i class="fa-solid fa-fingerprint text-3xl text-cyan-400"></i>
+                </div>
+                <h1 class="text-3xl font-bold tracking-tight text-white mb-2">NEXUS<span class="text-cyan-400">.OS</span></h1>
+                <p class="text-slate-400 text-sm mono" id="auth-subtitle">SECURE TERMINAL ACCESS</p>
+            </div>
+
+            <!-- Forms Container -->
+            <div class="relative overflow-hidden h-[320px]">
+                
+                <!-- Login Form -->
+                <form id="login-form" class="absolute w-full transition-all duration-500 ease-in-out transform translate-x-0">
+                    <div class="space-y-5">
+                        <div class="input-group">
+                            <label class="block text-xs font-medium text-slate-400 mb-1 ml-1 mono">IDENTITY_ID (EMAIL)</label>
+                            <div class="relative neon-border rounded-lg bg-slate-800/50 border border-slate-700">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <i class="fa-regular fa-envelope text-slate-500"></i>
+                                </div>
+                                <input type="email" id="login-email" class="block w-full pl-10 pr-3 py-3 bg-transparent border-none rounded-lg focus:ring-0 text-white placeholder-slate-600 text-sm" placeholder="user@nexus.net" required>
+                            </div>
+                        </div>
+
+                        <div class="input-group">
+                            <label class="block text-xs font-medium text-slate-400 mb-1 ml-1 mono">PASSCODE</label>
+                            <div class="relative neon-border rounded-lg bg-slate-800/50 border border-slate-700">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <i class="fa-solid fa-lock text-slate-500"></i>
+                                </div>
+                                <input type="password" id="login-password" class="block w-full pl-10 pr-10 py-3 bg-transparent border-none rounded-lg focus:ring-0 text-white placeholder-slate-600 text-sm" placeholder="••••••••" required>
+                                <button type="button" class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-500 hover:text-cyan-400 transition-colors" onclick="togglePassword('login-password', this)">
+                                    <i class="fa-regular fa-eye"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between text-xs text-slate-400 mono">
+                            <label class="flex items-center cursor-pointer hover:text-cyan-400 transition-colors">
+                                <input type="checkbox" class="form-checkbox h-3 w-3 text-cyan-500 rounded border-slate-600 bg-slate-800 focus:ring-offset-0 focus:ring-0 mr-2">
+                                <span>REMEMBER SESSION</span>
+                            </label>
+                            <a href="#" class="hover:text-cyan-400 transition-colors">RESET_KEY?</a>
+                        </div>
+
+                        <button type="submit" class="w-full bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold py-3 px-4 rounded-lg shadow-lg shadow-cyan-500/20 transition-all transform hover:scale-[1.02] active:scale-[0.98] flex justify-center items-center gap-2 group">
+                            <span class="group-hover:tracking-widest transition-all duration-300">AUTHENTICATE</span>
+                            <div class="loader" id="login-loader"></div>
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Signup Form -->
+                <form id="signup-form" class="absolute w-full transition-all duration-500 ease-in-out transform translate-x-full opacity-0">
+                    <div class="space-y-4">
+                        <div class="input-group">
+                            <label class="block text-xs font-medium text-slate-400 mb-1 ml-1 mono">NEW_IDENTITY</label>
+                            <div class="relative neon-border rounded-lg bg-slate-800/50 border border-slate-700">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <i class="fa-regular fa-envelope text-slate-500"></i>
+                                </div>
+                                <input type="email" id="signup-email" class="block w-full pl-10 pr-3 py-3 bg-transparent border-none rounded-lg focus:ring-0 text-white placeholder-slate-600 text-sm" placeholder="agent@nexus.net" required>
+                            </div>
+                        </div>
+
+                        <div class="input-group">
+                            <label class="block text-xs font-medium text-slate-400 mb-1 ml-1 mono">CREATE_PASSCODE</label>
+                            <div class="relative neon-border rounded-lg bg-slate-800/50 border border-slate-700">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <i class="fa-solid fa-lock text-slate-500"></i>
+                                </div>
+                                <input type="password" id="signup-password" class="block w-full pl-10 pr-10 py-3 bg-transparent border-none rounded-lg focus:ring-0 text-white placeholder-slate-600 text-sm" placeholder="Min 8 chars" required>
+                                <button type="button" class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-500 hover:text-cyan-400 transition-colors" onclick="togglePassword('signup-password', this)">
+                                    <i class="fa-regular fa-eye"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="input-group">
+                            <label class="block text-xs font-medium text-slate-400 mb-1 ml-1 mono">CONFIRM_PASSCODE</label>
+                            <div class="relative neon-border rounded-lg bg-slate-800/50 border border-slate-700">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <i class="fa-solid fa-check-double text-slate-500"></i>
+                                </div>
+                                <input type="password" id="signup-confirm" class="block w-full pl-10 pr-3 py-3 bg-transparent border-none rounded-lg focus:ring-0 text-white placeholder-slate-600 text-sm" placeholder="Repeat passcode" required>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold py-3 px-4 rounded-lg shadow-lg shadow-emerald-500/20 transition-all transform hover:scale-[1.02] active:scale-[0.98] flex justify-center items-center gap-2 group">
+                            <span class="group-hover:tracking-widest transition-all duration-300">INITIALIZE</span>
+                            <div class="loader" id="signup-loader"></div>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Toggle Footer -->
+            <div class="mt-8 text-center">
+                <p class="text-slate-500 text-sm">
+                    <span id="toggle-text">NO ACTIVE SESSION?</span>
+                    <button id="toggle-btn" class="text-cyan-400 font-semibold hover:text-cyan-300 ml-1 focus:outline-none border-b border-transparent hover:border-cyan-300 transition-all">
+                        REGISTER_ID
+                    </button>
+                </p>
+            </div>
+        </div>
+        
+        <!-- Footer Info -->
+        <div class="text-center mt-6 text-slate-600 text-xs mono">
+            <p>SECURE CONNECTION ESTABLISHED // ENCRYPTION: AES-256</p>
+        </div>
+    </div>
+
+    <!-- DASHBOARD VIEW (Hidden Initially) -->
+    <div id="dashboard-view" class="hidden w-full h-full flex flex-col p-4 md:p-8 absolute inset-0 z-20 bg-[#050505] overflow-y-auto">
+        
+        <!-- Top Navigation -->
+        <header class="flex justify-between items-center mb-8 animate-slide-in" style="animation-delay: 0.1s;">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-lg bg-cyan-500/10 flex items-center justify-center border border-cyan-500/30">
+                    <i class="fa-solid fa-cube text-cyan-400 text-xl"></i>
+                </div>
+                <div>
+                    <h2 class="text-xl font-bold text-white tracking-wide">NEXUS<span class="text-cyan-400">.OS</span></h2>
+                    <p class="text-xs text-slate-400 mono">V.4.0.2 // TERMINAL_READY</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-4">
+                <div class="hidden md:flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800/50 border border-slate-700 text-xs mono text-emerald-400">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    SYSTEM ONLINE
+                </div>
+                <button onclick="logout()" class="p-2 text-slate-400 hover:text-red-400 transition-colors" title="Terminate Session">
+                    <i class="fa-solid fa-power-off text-lg"></i>
+                </button>
+                <div class="w-10 h-10 rounded-full bg-gradient-to-br from-slate-700 to-slate-600 border border-slate-500 flex items-center justify-center text-white font-bold shadow-lg relative group cursor-pointer">
+                    <span id="user-avatar">A</span>
+                    <div class="absolute top-full right-0 mt-2 w-48 bg-slate-800 border border-slate-700 rounded-lg shadow-xl p-3 hidden group-hover:block animate-slide-in z-50">
+                        <p class="text-xs text-slate-400 mb-1">LOGGED IN AS</p>
+                        <p class="text-sm text-white font-semibold truncate" id="user-email-display">agent@nexus.net</p>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Grid -->
+        <main class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6 flex-grow">
+            
+            <!-- Welcome Widget -->
+            <div class="col-span-1 md:col-span-3 lg:col-span-2 glass-panel rounded-2xl p-6 relative overflow-hidden widget animate-slide-in" style="animation-delay: 0.2s;">
+                <div class="absolute top-0 right-0 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none"></div>
+                <div class="relative z-10">
+                    <h3 class="text-2xl font-bold text-white mb-2">Welcome back, <span id="dashboard-username" class="text-cyan-400">Agent</span>.</h3>
+                    <p class="text-slate-400 mb-6 max-w-lg">System integrity is at 100%. You have 3 pending notifications and 1 security update available for your sector.</p>
+                    
+                    <div class="flex gap-4">
+                        <button class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-sm font-medium transition-colors shadow-lg shadow-cyan-500/20">
+                            View Reports
+                        </button>
+                        <button class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm font-medium transition-colors border border-slate-600">
+                            Settings
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Clock Widget -->
+            <div class="col-span-1 glass-panel rounded-2xl p-6 flex flex-col justify-center items-center widget animate-slide-in" style="animation-delay: 0.3s;">
+                <div class="text-4xl font-bold text-white mono mb-1" id="clock-time">00:00</div>
+                <div class="text-sm text-cyan-400 font-medium mb-4" id="clock-date">JAN 01, 2024</div>
+                <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                    <div class="bg-cyan-500 h-full rounded-full" style="width: 65%"></div>
+                </div>
+                <div class="flex justify-between w-full mt-2 text-xs text-slate-500 mono">
+                    <span>CPU</span>
+                    <span>42%</span>
+                </div>
+            </div>
+
+            <!-- Security Status -->
+            <div class="col-span-1 glass-panel rounded-2xl p-6 flex flex-col justify-between widget animate-slide-in" style="animation-delay: 0.4s;">
+                <div class="flex justify-between items-start mb-4">
+                    <div class="p-2 bg-emerald-500/10 rounded-lg">
+                        <i class="fa-solid fa-shield-halved text-emerald-400 text-xl"></i>
+                    </div>
+                    <span class="text-xs font-bold text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded border border-emerald-500/20">ACTIVE</span>
+                </div>
+                <div>
+                    <h4 class="text-lg font-bold text-white">Firewall</h4>
+                    <p class="text-xs text-slate-400 mt-1">No intrusions detected in the last 24h.</p>
+                </div>
+            </div>
+
+            <!-- Stats Chart (Canvas) -->
+            <div class="col-span-1 md:col-span-2 glass-panel rounded-2xl p-6 widget animate-slide-in" style="animation-delay: 0.5s;">
+                <div class="flex justify-between items-center mb-4">
+                    <h4 class="text-lg font-bold text-white">Network Traffic</h4>
+                    <select class="bg-slate-800 border border-slate-700 text-xs text-slate-300 rounded px-2 py-1 outline-none">
+                        <option>24H</option>
+                        <option>7D</option>
+                    </select>
+                </div>
+                <div class="h-32 w-full relative">
+                    <canvas id="traffic-chart" class="w-full h-full"></canvas>
+                </div>
+            </div>
+
+            <!-- Server List -->
+            <div class="col-span-1 md:col-span-2 glass-panel rounded-2xl p-0 overflow-hidden widget animate-slide-in" style="animation-delay: 0.6s;">
+                <div class="p-4 border-b border-slate-700/50 bg-slate-800/30">
+                    <h4 class="text-sm font-bold text-white uppercase tracking-wider">Connected Nodes</h4>
+                </div>
+                <div class="p-2">
+                    <div class="space-y-1">
+                        <!-- Server Item -->
+                        <div class="flex items-center justify-between p-3 hover:bg-slate-800/50 rounded-lg transition-colors cursor-pointer group">
+                            <div class="flex items-center gap-3">
+                                <div class="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]"></div>
+                                <div>
+                                    <p class="text-sm font-medium text-slate-200 group-hover:text-white">Alpha-Node-09</p>
+                                    <p class="text-xs text-slate-500 mono">192.168.0.42</p>
+                                </div>
+                            </div>
+                            <span class="text-xs text-emerald-400 font-mono">12ms</span>
+                        </div>
+                         <!-- Server Item -->
+                         <div class="flex items-center justify-between p-3 hover:bg-slate-800/50 rounded-lg transition-colors cursor-pointer group">
+                            <div class="flex items-center gap-3">
+                                <div class="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]"></div>
+                                <div>
+                                    <p class="text-sm font-medium text-slate-200 group-hover:text-white">Beta-Storage-X</p>
+                                    <p class="text-xs text-slate-500 mono">10.0.4.20</p>
+                                </div>
+                            </div>
+                            <span class="text-xs text-emerald-400 font-mono">45ms</span>
+                        </div>
+                         <!-- Server Item -->
+                         <div class="flex items-center justify-between p-3 hover:bg-slate-800/50 rounded-lg transition-colors cursor-pointer group">
+                            <div class="flex items-center gap-3">
+                                <div class="w-2 h-2 rounded-full bg-yellow-500 shadow-[0_0_8px_rgba(234,179,8,0.6)]"></div>
+                                <div>
+                                    <p class="text-sm font-medium text-slate-200 group-hover:text-white">Gamma-Backup</p>
+                                    <p class="text-xs text-slate-500 mono">10.0.4.55</p>
+                                </div>
+                            </div>
+                            <span class="text-xs text-yellow-400 font-mono">120ms</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+             <!-- Quick Actions -->
+             <div class="col-span-1 md:col-span-4 lg:col-span-4 glass-panel rounded-2xl p-4 widget animate-slide-in" style="animation-delay: 0.7s;">
+                <div class="flex gap-4 overflow-x-auto pb-2">
+                    <button class="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg border border-slate-700 transition-all min-w-max">
+                        <i class="fa-solid fa-terminal text-cyan-400"></i>
+                        <span class="text-sm text-slate-300">New Terminal</span>
+                    </button>
+                    <button class="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg border border-slate-700 transition-all min-w-max">
+                        <i class="fa-solid fa-file-code text-purple-400"></i>
+                        <span class="text-sm text-slate-300">Deploy Script</span>
+                    </button>
+                    <button class="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg border border-slate-700 transition-all min-w-max">
+                        <i class="fa-solid fa-database text-blue-400"></i>
+                        <span class="text-sm text-slate-300">Database Query</span>
+                    </button>
+                    <button class="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg border border-slate-700 transition-all min-w-max">
+                        <i class="fa-solid fa-bug text-red-400"></i>
+                        <span class="text-sm text-slate-300">Scan Logs</span>
+                    </button>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        // --- STATE MANAGEMENT ---
+        const state = {
+            isLogin: true,
+            user: null
+        };
+
+        // --- DOM ELEMENTS ---
+        const authView = document.getElementById('auth-view');
+        const dashboardView = document.getElementById('dashboard-view');
+        const loginForm = document.getElementById('login-form');
+        const signupForm = document.getElementById('signup-form');
+        const toggleBtn = document.getElementById('toggle-btn');
+        const toggleText = document.getElementById('toggle-text');
+        const authSubtitle = document.getElementById('auth-subtitle');
+
+        // --- AUTHENTICATION LOGIC ---
+
+        // Toggle between Login and Signup
+        toggleBtn.addEventListener('click', () => {
+            state.isLogin = !state.isLogin;
+            
+            if (state.isLogin) {
+                // Switch to Login
+                loginForm.classList.remove('-translate-x-full', 'opacity-0');
+                loginForm.classList.add('translate-x-0', 'opacity-100');
+                
+                signupForm.classList.remove('translate-x-0', 'opacity-100');
+                signupForm.classList.add('translate-x-full', 'opacity-0');
+                
+                toggleBtn.textContent = 'REGISTER_ID';
+                toggleText.textContent = 'NO ACTIVE SESSION?';
+                authSubtitle.textContent = 'SECURE TERMINAL ACCESS';
+            } else {
+                // Switch to Signup
+                loginForm.classList.remove('translate-x-0', 'opacity-100');
+                loginForm.classList.add('-translate-x-full', 'opacity-0');
+                
+                signupForm.classList.remove('translate-x-full', 'opacity-0');
+                signupForm.classList.add('translate-x-0', 'opacity-100');
+                
+                toggleBtn.textContent = 'LOGIN_INSTEAD';
+                toggleText.textContent = 'EXISTING SESSION?';
+                authSubtitle.textContent = 'NEW_IDENTITY_REGISTRATION';
+            }
+        });
+
+        // Password Visibility Toggle
+        function togglePassword(inputId, btn) {
+            const input = document.getElementById(inputId);
+            const icon = btn.querySelector('i');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.classList.remove('fa-eye');
+                icon.classList.add('fa-eye-slash');
+            } else {
+                input.type = 'password';
+                icon.classList.remove('fa-eye-slash');
+                icon.classList.add('fa-eye');
+            }
+        }
+
+        // Toast Notification System
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = type === 'success' 
+                ? 'border-l-4 border-emerald-500 bg-slate-800 text-emerald-400' 
+                : 'border-l-4 border-red-500 bg-slate-800 text-red-400';
+            
+            const icon = type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle';
+
+            toast.className = `flex items-center gap-3 px-4 py-3 rounded shadow-2xl transform transition-all duration-500 translate-x-full ${colors}`;
+            toast.innerHTML = `
+                <i class="fa-solid ${icon}"></i>
+                <span class="text-sm font-medium text-slate-200">${message}</span>
+            `;
+
+            container.appendChild(toast);
+
+            // Animate in
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-x-full');
+            });
+
+            // Remove after 3s
+            setTimeout(() => {
+                toast.classList.add('translate-x-full', 'opacity-0');
+                setTimeout(() => toast.remove(), 500);
+            }, 3000);
+        }
+
+        // Login Handler
+        loginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+            const loader = document.getElementById('login-loader');
+
+            // Simple Validation
+            if(!email || !password) {
+                showToast('CREDENTIALS_REQUIRED', 'error');
+                return;
+            }
+
+            // Simulate API Call
+            loader.style.display = 'block';
+            
+            setTimeout(() => {
+                loader.style.display = 'none';
+                // Mock Success
+                state.user = { email: email, name: email.split('@')[0] };
+                showToast('AUTHENTICATION_SUCCESSFUL');
+                enterDashboard();
+            }, 1500);
+        });
+
+        // Signup Handler
+        signupForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const email = document.getElementById('signup-email').value;
+            const pass = document.getElementById('signup-password').value;
+            const confirm = document.getElementById('signup-confirm').value;
+            const loader = document.getElementById('signup-loader');
+
+            if(pass !== confirm) {
+                showToast('PASSCODE_MISMATCH', 'error');
+                return;
+            }
+            if(pass.length < 6) {
+                showToast('PASSCODE_TOO_SHORT', 'error');
+                return;
+            }
+
+            loader.style.display = 'block';
+            setTimeout(() => {
+                loader.style.display = 'none';
+                state.user = { email: email, name: email.split('@')[0] };
+                showToast('IDENTITY_REGISTERED');
+                enterDashboard();
+            }, 1500);
+        });
+
+        // Transition to Dashboard
+        function enterDashboard() {
+            // Fade out auth
+            authView.style.opacity = '0';
+            authView.style.transform = 'scale(0.95)';
+            authView.style.transition = 'all 0.5s ease';
+            authView.style.pointerEvents = 'none';
+
+            setTimeout(() => {
+                authView.style.display = 'none';
+                dashboardView.classList.remove('hidden');
+                
+                // Update User Info
+                document.getElementById('user-email-display').textContent = state.user.email;
+                document.getElementById('dashboard-username').textContent = state.user.name.toUpperCase();
+                document.getElementById('user-avatar').textContent = state.user.name.charAt(0).toUpperCase();
+
+                // Init Dashboard Widgets
+                initClock();
+                initChart();
+            }, 500);
+        }
+
+        // Logout
+        function logout() {
+            location.reload(); // Simple reload to reset state
+        }
+
+        // --- DASHBOARD WIDGETS ---
+
+        // 1. Real-time Clock
+        function initClock() {
+            const timeEl = document.getElementById('clock-time');
+            const dateEl = document.getElementById('clock-date');
+            
+            function update() {
+                const now = new Date();
+                timeEl.textContent = now.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' });
+                dateEl.textContent = now.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }).toUpperCase();
+            }
+            update();
+            setInterval(update, 1000);
+        }
+
+        // 2. Canvas Chart (Simulated Network Traffic)
+        function initChart() {
+            const canvas = document.getElementById('traffic-chart');
+            const ctx = canvas.getContext('2d');
+            
+            // Resize canvas
+            const resize = () => {
+                canvas.width = canvas.parentElement.offsetWidth;
+                canvas.height = canvas.parentElement.offsetHeight;
+            };
+            window.addEventListener('resize', resize);
+            resize();
+
+            let dataPoints = Array(20).fill(0).map(() => Math.random() * 50 + 20);
+            
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                // Gradient Fill
+                const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+                gradient.addColorStop(0, 'rgba(6, 182, 212, 0.5)'); // Cyan
+                gradient.addColorStop(1, 'rgba(6, 182, 212, 0.0)');
+
+                ctx.beginPath();
+                ctx.moveTo(0, canvas.height);
+                
+                const stepX = canvas.width / (dataPoints.length - 1);
+                
+                dataPoints.forEach((point, i) => {
+                    const x = i * stepX;
+                    const y = canvas.height - (point / 100 * canvas.height);
+                    ctx.lineTo(x, y);
+                });
+                
+                ctx.lineTo(canvas.width, canvas.height);
+                ctx.closePath();
+                ctx.fillStyle = gradient;
+                ctx.fill();
+
+                // Line Stroke
+                ctx.beginPath();
+                dataPoints.forEach((point, i) => {
+                    const x = i * stepX;
+                    const y = canvas.height - (point / 100 * canvas.height);
+                    if (i === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+                ctx.strokeStyle = '#06b6d4';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Update Data
+                if(Math.random() > 0.1) {
+                    dataPoints.shift();
+                    dataPoints.push(Math.random() * 60 + 10);
+                }
+                
+                requestAnimationFrame(draw);
+            }
+            draw();
+        }
+
+        // --- BACKGROUND ANIMATION (Starfield/Network Nodes) ---
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        let particles = [];
+
+        function resizeBg() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeBg);
+        resizeBg();
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.vx = (Math.random() - 0.5) * 0.5;
+                this.vy = (Math.random() - 0.5) * 0.5;
+                this.size = Math.random() * 2;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                if (this.x < 0 || this.x > width) this.vx *= -1;
+                if (this.y < 0 || this.y > height) this.vy *= -1;
+            }
+            draw() {
+                ctx.fillStyle = 'rgba(6, 182, 212, 0.3)'; // Cyan low opacity
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        for (let i = 0; i < 60; i++) particles.push(new Particle());
+
+        function animateBg() {
+            ctx.clearRect(0, 0, width, height);
+            
+            // Draw connections
+            ctx.strokeStyle = 'rgba(6, 182, 212, 0.05)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i < particles.length; i++) {
+                for (let j = i + 1; j < particles.length; j++) {
+                    const dx = particles[i].x - particles[j].x;
+                    const dy = particles[i].y - particles[j].y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist < 150) {
+                        ctx.beginPath();
+                        ctx.moveTo(particles[i].x, particles[i].y);
+                        ctx.lineTo(particles[j].x, particles[j].y);
+                        ctx.stroke();
+                    }
+                }
+            }
+
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+            requestAnimationFrame(animateBg);
+        }
+        animateBg();
+
+    </script>
+</body>
+</html>
